@@ -16,13 +16,17 @@ import (
 // Valid values are "UTC" or an IANA time zone database name (e.g. "America/New_York").
 // See: https://www.iana.org/time-zones.
 // The zero value represents the UTC time zone.
-// Loading "UTC" or an empty string always results in the zero value.
+// Names are resolved by time.LoadLocation. The names for which it returns
+// time.UTC, "UTC" and an empty string, result in the zero value. Other names
+// for UTC, such as "Etc/UTC", load as non-zero values that are not equal to
+// UTCTimeZone.
 //
 // To compare two TimeZone values, use the [TimeZone.Equal] method rather than
 // the == operator. A TimeZone holds a *time.Location, and time.LoadLocation
 // returns a distinct pointer on each call, so two values loaded from the same
 // name are not guaranteed to be ==. (Comparing against the zero value with
-// == is safe, since the zero value holds a nil pointer.)
+// == is safe, since the zero value holds a nil pointer.) For the same reason,
+// do not use TimeZone as a map key; key by [TimeZone.String] instead.
 type TimeZone struct {
 	loc *time.Location
 }
@@ -42,7 +46,8 @@ var (
 )
 
 // LoadTimeZone loads a TimeZone by IANA time zone name.
-// An empty string and "UTC" both return the zero value.
+// As with time.LoadLocation, an empty string and "UTC" both mean UTC; they
+// return the zero value.
 // Returns an error if the name is invalid or equals "Local".
 func LoadTimeZone(name string) (TimeZone, error) {
 	var z TimeZone
@@ -80,12 +85,16 @@ func (z TimeZone) Location() *time.Location {
 // Use Equal instead of the == operator: a TimeZone holds a *time.Location,
 // and time.LoadLocation returns a distinct pointer on each call, so two
 // TimeZone values loaded from the same name are not guaranteed to be ==.
+//
+// Equal compares names as loaded and does not resolve aliases: "Etc/UTC" is
+// not equal to "UTC", and "Asia/Calcutta" is not equal to "Asia/Kolkata".
 func (z TimeZone) Equal(other TimeZone) bool {
 	return z.String() == other.String()
 }
 
 // LoadString loads a TimeZone by IANA time zone name.
-// An empty string and "UTC" both set z to the zero value.
+// As with time.LoadLocation, an empty string and "UTC" both mean UTC; they
+// set z to the zero value.
 // Returns an error if the name is invalid or equals "Local".
 // On error z is not modified.
 func (z *TimeZone) LoadString(s string) error {
