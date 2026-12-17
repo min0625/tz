@@ -5,11 +5,11 @@
 
 [English](./README.md) | **繁體中文**
 
-針對 Go 所提供的 `TimeZone` 型別，以 IANA 時區資料庫為基礎的小型函式庫。
+為 Go 提供 `TimeZone` 型別的小型函式庫，以 IANA 時區資料庫為基礎。
 
 ## 特色
 
-- **零值即 UTC** — `TimeZone{}` 代表 UTC；載入 `"UTC"` 或 `""` 必定回傳零值。
+- **零值即 UTC** — `TimeZone{}` 代表 UTC。名稱交由 `time.LoadLocation` 解析，它把 `"UTC"` 和 `""` 視為 UTC，所以載入這兩者必定回傳零值。
 - **IANA 名稱** — 接受任何 [IANA 時區資料庫](https://www.iana.org/time-zones) 名稱（例如 `"America/New_York"`）。
 - **不支援 `"Local"`** — `"Local"` 時區一律以錯誤拒絕。
 - **相等判斷** — 請使用 `Equal` 方法進行比較；由於 `TimeZone` 內含 `*time.Location` 指標，`==` 僅適用於與零值比較。
@@ -58,6 +58,23 @@ func main() {
 	fmt.Println(utc == tz.TimeZone{}) // true
 }
 ```
+
+## 注意事項
+
+### map key 與別名
+
+- 從同一個名稱載入兩次的 `TimeZone` 不會 `==`，當 map key 會變成不同的鍵。請改用 `z.String()` 當 key。
+- `Equal` 比對的是載入時的名稱，所以別名不相等，例如 `"Etc/UTC"` 和 `"UTC"`、`"Asia/Calcutta"` 和 `"Asia/Kolkata"`。
+
+### 會略過零值的 ORM
+
+UTC 是零值，所以會略過零值欄位的 ORM（例如 GORM）會把 UTC 當成「沒有填」，而且不會回報錯誤：
+
+| 寫法 | 值為 UTC 時 | 改用 |
+|---|---|---|
+| `db.Where(&Account{Zone: z})` | 條件被忽略 | `db.Where("zone = ?", z)` |
+| `db.Model(&a).Updates(Account{Zone: z})` | 欄位不會更新 | `db.Model(&a).Select("Zone").Updates(Account{Zone: z})` |
+| 欄位設了 `default:...` tag | 存成預設值 | 不要在 `TimeZone` 欄位設 `default` |
 
 ## 文件
 

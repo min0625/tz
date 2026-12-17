@@ -9,7 +9,7 @@ A small Go library providing a `TimeZone` type backed by the IANA time zone data
 
 ## Features
 
-- **Zero value is UTC** — `TimeZone{}` represents UTC; loading `"UTC"` or `""` always yields the zero value.
+- **Zero value is UTC** — `TimeZone{}` represents UTC. Names are resolved by `time.LoadLocation`, which treats `"UTC"` and `""` as UTC, so loading either always yields the zero value.
 - **IANA names** — accepts any [IANA time zone database](https://www.iana.org/time-zones) name (e.g. `"America/New_York"`).
 - **No `"Local"`** — the `"Local"` time zone is always rejected with an error.
 - **Equality** — compare values with the `Equal` method; `==` is only reliable against the zero value, since a `TimeZone` holds a `*time.Location` pointer.
@@ -58,6 +58,23 @@ func main() {
 	fmt.Println(utc == tz.TimeZone{}) // true
 }
 ```
+
+## Caveats
+
+### Map keys and aliases
+
+- Two `TimeZone` values loaded from the same name are not `==`, so they are different map keys. Key maps by `z.String()` instead.
+- `Equal` compares names as loaded, so aliases are not equal: `"Etc/UTC"` and `"UTC"`, or `"Asia/Calcutta"` and `"Asia/Kolkata"`.
+
+### ORMs that skip zero values
+
+UTC is the zero value, so ORMs that skip zero-valued fields, such as GORM, treat UTC as "not set" and return no error:
+
+| Code | When the value is UTC | Use instead |
+|---|---|---|
+| `db.Where(&Account{Zone: z})` | The condition is dropped | `db.Where("zone = ?", z)` |
+| `db.Model(&a).Updates(Account{Zone: z})` | The column is not updated | `db.Model(&a).Select("Zone").Updates(Account{Zone: z})` |
+| A `default:...` tag on the column | The default is stored | No `default` tag on `TimeZone` columns |
 
 ## Documentation
 

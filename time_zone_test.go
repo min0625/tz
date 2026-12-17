@@ -131,6 +131,77 @@ func TestMustLoadTimeZone(t *testing.T) {
 	}
 }
 
+// TestTimeZone_LocalSetToUTC covers programs that pin the process to UTC with
+// time.Local = time.UTC, which makes time.Local and time.UTC the same pointer.
+//
+// It deliberately does not call t.Parallel: it mutates the global time.Local.
+// Sequential top-level tests finish before paused parallel tests resume, so no
+// other test observes the mutation.
+func TestTimeZone_LocalSetToUTC(t *testing.T) {
+	orig := time.Local
+	time.Local = time.UTC
+
+	t.Cleanup(func() { time.Local = orig })
+
+	tests := []struct {
+		testName string
+		load     func(z *tz.TimeZone) error
+		want     tz.TimeZone
+		wantErr  bool
+	}{
+		{
+			testName: "LoadString/Empty",
+			load:     func(z *tz.TimeZone) error { return z.LoadString("") },
+			want:     tz.TimeZone{},
+			wantErr:  false,
+		},
+		{
+			testName: "LoadString/UTC",
+			load:     func(z *tz.TimeZone) error { return z.LoadString("UTC") },
+			want:     tz.TimeZone{},
+			wantErr:  false,
+		},
+		{
+			testName: "LoadString/Local",
+			load:     func(z *tz.TimeZone) error { return z.LoadString("Local") },
+			want:     tz.TimeZone{},
+			wantErr:  true,
+		},
+		{
+			testName: "LoadString/America/New_York",
+			load:     func(z *tz.TimeZone) error { return z.LoadString("America/New_York") },
+			want:     mustLoadTimeZone(t, "America/New_York"),
+			wantErr:  false,
+		},
+		{
+			testName: "UnmarshalJSON/UTC",
+			load:     func(z *tz.TimeZone) error { return z.UnmarshalJSON([]byte(`"UTC"`)) },
+			want:     tz.TimeZone{},
+			wantErr:  false,
+		},
+		{
+			testName: "Scan/UTC",
+			load:     func(z *tz.TimeZone) error { return z.Scan("UTC") },
+			want:     tz.TimeZone{},
+			wantErr:  false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.testName, func(t *testing.T) {
+			var got tz.TimeZone
+
+			err := tt.load(&got)
+			if tt.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestTimeZone_Location_ZeroValueReturnUTC(t *testing.T) {
 	t.Parallel()
 	assert.Same(t, tz.TimeZone{}.Location(), time.UTC)
