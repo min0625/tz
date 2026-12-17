@@ -89,15 +89,21 @@ func (z TimeZone) Equal(other TimeZone) bool {
 // Returns an error if the name is invalid or equals "Local".
 // On error z is not modified.
 func (z *TimeZone) LoadString(s string) error {
+	// Reject "Local" by name before loading: time.LoadLocation("Local")
+	// returns time.Local, which differs between machines. Do not compare the
+	// loaded location with time.Local instead: a program may set
+	// time.Local = time.UTC, which would misclassify "UTC" as "Local".
+	if s == "Local" {
+		return errors.New("invalid TimeZone: Local")
+	}
+
 	loc, err := time.LoadLocation(s)
 	if err != nil {
 		return err
 	}
 
-	if loc == time.Local {
-		return errors.New("invalid TimeZone: Local")
-	}
-
+	// time.LoadLocation returns time.UTC for "" and "UTC"; UTC is the zero
+	// value.
 	if loc == time.UTC {
 		loc = nil
 	}
