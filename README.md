@@ -66,15 +66,13 @@ func main() {
 - Two `TimeZone` values loaded from the same name are not `==`, so they are different map keys. Key maps by `z.String()` instead.
 - `Equal` compares names as loaded, so aliases are not equal: `"Etc/UTC"` and `"UTC"`, or `"Asia/Calcutta"` and `"Asia/Kolkata"`.
 
-### ORMs that skip zero values
+### Using GORM
 
-UTC is the zero value, so ORMs that skip zero-valued fields, such as GORM, treat UTC as "not set" and return no error:
+UTC is the zero value, so GORM treats it as "not set", as it does `0` or `false`. [Struct conditions](https://gorm.io/docs/query.html), [struct updates](https://gorm.io/docs/update.html) and [`default` tags](https://gorm.io/docs/create.html) all skip it without an error.
 
-| Code | When the value is UTC | Use instead |
-|---|---|---|
-| `db.Where(&Account{Zone: z})` | The condition is dropped | `db.Where("zone = ?", z)` |
-| `db.Model(&a).Updates(Account{Zone: z})` | The column is not updated | `db.Model(&a).Select("Zone").Updates(Account{Zone: z})` |
-| A `default:...` tag on the column | The default is stored | No `default` tag on `TimeZone` columns |
+- Name the column instead, for example `db.Where("zone = ?", z)` or `db.Model(&a).Update("zone", z)`. Do not set a `default` tag to anything other than UTC.
+- `Scan` returns an error for `NULL`, but GORM skips `NULL`, so a new struct gets UTC. Tag the field `gorm:"not null"`, or use `*tz.TimeZone` if the column must allow `NULL`.
+- Do not point a field at `&tz.UTCTimeZone`. GORM updates write through the pointer, which can change that global variable.
 
 ## Documentation
 

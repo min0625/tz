@@ -66,15 +66,13 @@ func main() {
 - 從同一個名稱載入兩次的 `TimeZone` 不會 `==`，當 map key 會變成不同的鍵。請改用 `z.String()` 當 key。
 - `Equal` 比對的是載入時的名稱，所以別名不相等，例如 `"Etc/UTC"` 和 `"UTC"`、`"Asia/Calcutta"` 和 `"Asia/Kolkata"`。
 
-### 會略過零值的 ORM
+### 搭配 GORM 使用
 
-UTC 是零值，所以會略過零值欄位的 ORM（例如 GORM）會把 UTC 當成「沒有填」，而且不會回報錯誤：
+UTC 是零值，所以 GORM 會把它當成「沒有填」，就像 `0` 或 `false` 一樣：[struct 條件](https://gorm.io/docs/query.html)、[struct 更新](https://gorm.io/docs/update.html)和 [`default` tag](https://gorm.io/docs/create.html) 都會略過它，而且不會回報錯誤。
 
-| 寫法 | 值為 UTC 時 | 改用 |
-|---|---|---|
-| `db.Where(&Account{Zone: z})` | 條件被忽略 | `db.Where("zone = ?", z)` |
-| `db.Model(&a).Updates(Account{Zone: z})` | 欄位不會更新 | `db.Model(&a).Select("Zone").Updates(Account{Zone: z})` |
-| 欄位設了 `default:...` tag | 存成預設值 | 不要在 `TimeZone` 欄位設 `default` |
+- 請明確指定欄位，例如 `db.Where("zone = ?", z)` 或 `db.Model(&a).Update("zone", z)`，也不要把 `default` tag 設成 UTC 以外的值。
+- `Scan` 遇到 `NULL` 會回傳錯誤，但 GORM 會略過 `NULL`，所以新的 struct 會得到 UTC。請在欄位加上 `gorm:"not null"`；如果需要允許 `NULL`，請改用 `*tz.TimeZone`。
+- 不要把欄位指向 `&tz.UTCTimeZone`，因為 GORM 更新時會透過指標寫入，可能改掉這個全域變數。
 
 ## 文件
 
