@@ -2,6 +2,9 @@ package tz_test
 
 import (
 	"database/sql/driver"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata"
@@ -10,6 +13,32 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestMain points ZONEINFO at testdata/zoneinfo, so that time.LoadLocation
+// accepts "Localtime" on every platform. It is not an IANA name, but many
+// systems install a "localtime" file that holds the time zone of the machine.
+//
+// The file is a copy of UTC. Its mixed-case name makes sure the code matches
+// any case, not only lowercase. Other names are not in the directory and still
+// load from the usual sources.
+//
+// Do not add a second spelling of the file: names that differ only in case
+// collide on case-insensitive file systems.
+//
+// This must happen here, before any time zone is loaded: the time package
+// reads ZONEINFO only once per process.
+func TestMain(m *testing.M) {
+	dir, err := filepath.Abs(filepath.Join("testdata", "zoneinfo"))
+	if err != nil {
+		panic(err)
+	}
+
+	if err := os.Setenv("ZONEINFO", dir); err != nil {
+		panic(err)
+	}
+
+	m.Run()
+}
 
 func mustLoadTimeZone(t *testing.T, name string) tz.TimeZone {
 	t.Helper()
@@ -202,6 +231,77 @@ func TestTimeZone_LocalSetToUTC(t *testing.T) {
 	}
 }
 
+// TestTimeZone_LoadString_RejectsLocaltime covers "localtime" and the path
+// spellings that could hide it. TestMain's fixture makes time.LoadLocation
+// accept all of them on every platform, so only LoadString itself can reject
+// them.
+func TestTimeZone_LoadString_RejectsLocaltime(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		"Localtime",
+		"./Localtime",
+		".//Localtime",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := time.LoadLocation(name)
+			require.NoError(t, err, "the fixture must make time.LoadLocation accept the name")
+
+			z := mustLoadTimeZone(t, "Asia/Tokyo")
+			require.Error(t, z.LoadString(name))
+			assert.Equal(t, mustLoadTimeZone(t, "Asia/Tokyo"), z)
+		})
+	}
+}
+
+// TestTimeZone_LoadString_InvalidNameError checks the error text for names
+// that LoadString itself rejects and for names that time.LoadLocation rejects.
+// Both must quote the name, so that a line break in it cannot forge a log
+// line, and shorten it, so that a huge name cannot flood a log.
+func TestTimeZone_LoadString_InvalidNameError(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("a", 1000)
+	wantLong := `invalid TimeZone: "` + long[:64] + `"`
+
+	tests := []struct {
+		name string
+		s    string
+		want string
+	}{
+		{
+			name: "PathWithLineBreak",
+			s:    "./UTC \n",
+			want: `invalid TimeZone: "./UTC \n"`,
+		},
+		{
+			name: "UnknownWithLineBreak",
+			s:    "foo\nINFO forged line",
+			want: `invalid TimeZone: "foo\nINFO forged line"`,
+		},
+		{
+			name: "PathLong",
+			s:    long + "/",
+			want: wantLong,
+		},
+		{
+			name: "UnknownLong",
+			s:    long,
+			want: wantLong,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var z tz.TimeZone
+			require.EqualError(t, z.LoadString(tt.s), tt.want)
+		})
+	}
+}
+
 func TestTimeZone_Location_ZeroValueReturnUTC(t *testing.T) {
 	t.Parallel()
 	assert.Same(t, tz.TimeZone{}.Location(), time.UTC)
@@ -314,6 +414,32 @@ func TestTimeZone_LoadString(t *testing.T) {
 			data:         "Local",
 			wantTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			wantErr:      true,
+		},
+		{
+			name:         "localtime",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			data:         "localtime",
+			wantTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			wantErr:      true,
+		},
+		{
+			name:         "PathSpelling",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			data:         "Etc//UTC",
+			wantTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			wantErr:      true,
+		},
+		{
+			name:         "Etc/GMT+8",
+			data:         "Etc/GMT+8",
+			wantTimeZone: mustLoadTimeZone(t, "Etc/GMT+8"),
+			wantErr:      false,
+		},
+		{
+			name:         "America/Argentina/Buenos_Aires",
+			data:         "America/Argentina/Buenos_Aires",
+			wantTimeZone: mustLoadTimeZone(t, "America/Argentina/Buenos_Aires"),
+			wantErr:      false,
 		},
 	}
 	for _, tt := range tests {

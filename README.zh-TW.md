@@ -9,9 +9,9 @@
 
 ## 特色
 
-- **零值即 UTC** — `TimeZone{}` 代表 UTC。名稱交由 `time.LoadLocation` 解析，它把 `"UTC"` 和 `""` 視為 UTC，所以載入這兩者必定回傳零值。
-- **IANA 名稱** — 接受任何 [IANA 時區資料庫](https://www.iana.org/time-zones) 名稱（例如 `"America/New_York"`）。
-- **不支援 `"Local"`** — `"Local"` 時區一律以錯誤拒絕。
+- **零值即 UTC** — `TimeZone{}` 代表 UTC。載入 `"UTC"` 或空字串必定得到零值。
+- **IANA 名稱** — 接受任何 [IANA 時區資料庫](https://www.iana.org/time-zones) 名稱（例如 `"America/New_York"`）。`time.LoadLocation` 可能接受的路徑寫法（例如 `"./UTC"`）則會[被拒絕](#可接受的名稱)。
+- **不支援 `"Local"`** — `"Local"` 和 `"localtime"` 在不同機器上代表不同時區，一律以錯誤拒絕。
 - **相等判斷** — 請使用 `Equal` 方法進行比較；由於 `TimeZone` 內含 `*time.Location` 指標，`==` 僅適用於與零值比較。
 - **豐富的介面支援** — 實作 `fmt.Stringer`、`sql.Scanner`、`driver.Valuer`、`encoding.TextMarshaler/Unmarshaler` 及 `json.Marshaler/Unmarshaler`。
 - **零相依** — 完全建構於標準函式庫之上。
@@ -60,6 +60,20 @@ func main() {
 ```
 
 ## 注意事項
+
+### 可接受的名稱
+
+只要 `time.LoadLocation` 能載入，名稱就會被接受，但以下寫法除外，會回傳錯誤：
+
+- `"Local"` 和 `"localtime"`，不分大小寫
+- 路徑寫法，例如 `"./localtime"` 或 `"Etc//UTC"`
+
+這不是對照 IANA 資料庫的完整檢查。用來驗證使用者輸入時，請注意：
+
+- 有些系統會多安裝一些不是 IANA 名稱、但也能載入的檔案，例如 `"posixrules"`。換到另一台機器可能無法載入。
+- 空字串會被當成 UTC。如果時區是必填，請先自行檢查是否為空字串。
+- 大小寫是否必須相符，取決於時區資料從哪裡讀取。在不分大小寫的檔案系統上（例如 macOS 預設），`"utc"` 和 `"asia/taipei"` 可以載入；在其他環境（例如 Linux）則會回傳錯誤。載入後會保留這個拼法，所以 `"utc"` 不是零值，而且換到另一台機器可能無法載入。
+- 有些 IANA 名稱容易誤解，例如 `"Etc/GMT+8"` 其實比 UTC **慢** 8 小時。
 
 ### map key 與別名
 

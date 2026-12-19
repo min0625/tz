@@ -62,11 +62,16 @@ func ExampleLoadTimeZone_errors() {
 	_, err := tz.LoadTimeZone("Local")
 	fmt.Println(err != nil)
 
+	// So is a path spelling of a name.
+	_, err = tz.LoadTimeZone("./UTC")
+	fmt.Println(err != nil)
+
 	// An unknown name is rejected too.
 	_, err = tz.LoadTimeZone("Not/A_Zone")
 	fmt.Println(err != nil)
 
 	// Output:
+	// true
 	// true
 	// true
 }

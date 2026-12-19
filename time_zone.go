@@ -8,18 +8,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 	"time"
 )
 
 // TimeZone represents an IANA time zone based on the time.LoadLocation format.
-// The "Local" time zone is not supported.
 // Valid values are "UTC" or an IANA time zone database name (e.g. "America/New_York").
 // See: https://www.iana.org/time-zones.
-// The zero value represents the UTC time zone.
-// Names are resolved by time.LoadLocation. The names for which it returns
-// time.UTC, "UTC" and an empty string, result in the zero value. Other names
-// for UTC, such as "Etc/UTC", load as non-zero values that are not equal to
-// UTCTimeZone.
+//
+// Names are resolved by time.LoadLocation, with two exceptions that are
+// rejected: "Local" and "localtime" in any letter case, which mean the time
+// zone of the machine, and path spellings such as "./localtime" or "Etc//UTC".
+// This is not a full check against the IANA database.
+//
+// The zero value represents the UTC time zone. Loading "UTC" or an empty
+// string results in the zero value. Other names for UTC, such as "Etc/UTC",
+// load as non-zero values that are not equal to UTCTimeZone.
+//
+// Whether a name in a different letter case, such as "utc", is accepted
+// depends on the platform: a case-insensitive file system (e.g. the macOS
+// default) accepts it. Such a name loads as a non-zero value that keeps the
+// spelling as given.
 //
 // To compare two TimeZone values, use the [TimeZone.Equal] method rather than
 // the == operator. A TimeZone holds a *time.Location, and time.LoadLocation
@@ -48,7 +58,8 @@ var (
 // LoadTimeZone loads a TimeZone by IANA time zone name.
 // As with time.LoadLocation, an empty string and "UTC" both mean UTC; they
 // return the zero value.
-// Returns an error if the name is invalid or equals "Local".
+// Returns an error if the name cannot be loaded or is one of the spellings
+// that [TimeZone] rejects, such as "Local".
 func LoadTimeZone(name string) (TimeZone, error) {
 	var z TimeZone
 	if err := z.LoadString(name); err != nil {
@@ -95,24 +106,33 @@ func (z TimeZone) Equal(other TimeZone) bool {
 // LoadString loads a TimeZone by IANA time zone name.
 // As with time.LoadLocation, an empty string and "UTC" both mean UTC; they
 // set z to the zero value.
-// Returns an error if the name is invalid or equals "Local".
+// Returns an error if the name cannot be loaded or is one of the spellings
+// that [TimeZone] rejects, such as "Local".
 // On error z is not modified.
 func (z *TimeZone) LoadString(s string) error {
-	// Reject "Local" by name before loading: time.LoadLocation("Local")
-	// returns time.Local, which differs between machines. Do not compare the
-	// loaded location with time.Local instead: a program may set
-	// time.Local = time.UTC, which would misclassify "UTC" as "Local".
-	if s == "Local" {
-		return errors.New("invalid TimeZone: Local")
+	// An empty string means UTC, as with time.LoadLocation. It is not an IANA
+	// name, so handle it before the name checks.
+	if s == "" {
+		*z = TimeZone{}
+
+		return nil
+	}
+
+	// time.LoadLocation uses the name as a file path, so "./localtime" would
+	// get past isLocalName. Every IANA name is already a clean path.
+	if isLocalName(s) || path.Clean(s) != s {
+		// The name may be untrusted input: quote it, so that a line break in it
+		// cannot forge a log line, and cut it, so that it cannot flood a log.
+		return fmt.Errorf("invalid TimeZone: %.64q", s)
 	}
 
 	loc, err := time.LoadLocation(s)
 	if err != nil {
-		return err
+		// Do not return err itself: its text can contain the name as given.
+		return fmt.Errorf("invalid TimeZone: %.64q", s)
 	}
 
-	// time.LoadLocation returns time.UTC for "" and "UTC"; UTC is the zero
-	// value.
+	// time.LoadLocation returns time.UTC for "UTC"; UTC is the zero value.
 	if loc == time.UTC {
 		loc = nil
 	}
@@ -120,6 +140,18 @@ func (z *TimeZone) LoadString(s string) error {
 	z.loc = loc
 
 	return nil
+}
+
+// isLocalName reports whether s names the time zone of the machine, which
+// differs between machines.
+func isLocalName(s string) bool {
+	// Match "Local" by name. Do not compare the loaded location with
+	// time.Local instead: a program may set time.Local = time.UTC, which would
+	// misclassify "UTC" as "Local".
+	//
+	// Ignore case: a case-insensitive file system (e.g. the macOS default)
+	// finds the "localtime" file in any letter case.
+	return strings.EqualFold(s, "Local") || strings.EqualFold(s, "localtime")
 }
 
 // String returns the IANA time zone name, or "UTC" for the zero value.
