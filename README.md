@@ -80,6 +80,18 @@ This is not a full check against the IANA database. When you validate user input
 - Two `TimeZone` values loaded from the same name are not `==`, so they are different map keys. Key maps by `z.String()` instead.
 - `Equal` compares names as loaded, so aliases are not equal: `"Etc/UTC"` and `"UTC"`, or `"Asia/Calcutta"` and `"Asia/Kolkata"`.
 
+### Nullable columns
+
+As with `int` and `string`, scanning `NULL` into a `TimeZone` returns an error. If the column allows `NULL`, declare the variable or field as one of these types instead:
+
+- `*tz.TimeZone` — `NULL` becomes `nil`.
+- `sql.Null[tz.TimeZone]` — `NULL` sets `Valid` to `false`. Check `Valid` before you use `V`, because `V` is UTC for `NULL`.
+
+```go
+var z *tz.TimeZone // nil if the column is NULL
+err := row.Scan(&z)
+```
+
 ### Using GORM
 
 UTC is the zero value, so GORM treats it as "not set", as it does `0` or `false`. [Struct conditions](https://gorm.io/docs/query.html), [struct updates](https://gorm.io/docs/update.html) and [`default` tags](https://gorm.io/docs/create.html) all skip it without an error.
