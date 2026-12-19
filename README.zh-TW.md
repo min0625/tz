@@ -80,6 +80,18 @@ func main() {
 - 從同一個名稱載入兩次的 `TimeZone` 不會 `==`，當 map key 會變成不同的鍵。請改用 `z.String()` 當 key。
 - `Equal` 比對的是載入時的名稱，所以別名不相等，例如 `"Etc/UTC"` 和 `"UTC"`、`"Asia/Calcutta"` 和 `"Asia/Kolkata"`。
 
+### 允許 NULL 的欄位
+
+和 `int`、`string` 一樣，把 `NULL` 讀進 `TimeZone` 會回傳錯誤。如果欄位允許 `NULL`，請把變數或 struct 欄位改成以下其中一種型別：
+
+- `*tz.TimeZone` — `NULL` 會變成 `nil`。
+- `sql.Null[tz.TimeZone]` — `NULL` 時 `Valid` 為 `false`。使用 `V` 之前請先檢查 `Valid`，因為 `NULL` 時 `V` 是 UTC。
+
+```go
+var z *tz.TimeZone // 欄位為 NULL 時是 nil
+err := row.Scan(&z)
+```
+
 ### 搭配 GORM 使用
 
 UTC 是零值，所以 GORM 會把它當成「沒有填」，就像 `0` 或 `false` 一樣：[struct 條件](https://gorm.io/docs/query.html)、[struct 更新](https://gorm.io/docs/update.html)和 [`default` tag](https://gorm.io/docs/create.html) 都會略過它，而且不會回報錯誤。

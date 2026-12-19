@@ -163,6 +163,8 @@ func (z TimeZone) String() string {
 // Scan implements the sql.Scanner interface.
 // It accepts a string or []byte value containing an IANA time zone name.
 // NULL values are not supported and will return an error.
+// To read a column that allows NULL, use a variable of type *TimeZone or
+// [sql.Null] instead.
 func (z *TimeZone) Scan(value any) error {
 	var ns sql.NullString
 	if err := ns.Scan(value); err != nil {
