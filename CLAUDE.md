@@ -17,7 +17,7 @@ It has no external dependencies beyond the standard library (test-only dependenc
 make test    # go test -race -failfast ./...
 make lint    # golangci-lint config verify + golangci-lint run
 make fix     # lint with auto-fix
-make check   # check-tidy + lint + test
+make check   # every prek hook over all files (check-tidy + lint + test included)
 ```
 
 ## Code Conventions
@@ -30,3 +30,4 @@ make check   # check-tidy + lint + test
 - **Name validation**: the goal is to reject the time zone of the machine, not to check for IANA names. `LoadString` rejects `Local` and `localtime`, ignoring case (`isLocalName`), and path spellings (`path.Clean(s) != s`), because `./localtime` would otherwise get past `isLocalName`. `time.LoadLocation` decides about every other name, including non-IANA files that some systems install, such as `posixrules`, `posix/` and `right/`. Quote the rejected name in the error (`%q`) so that spaces and line breaks in it are visible. Do not embed a list of IANA names: it would go stale and reject new zones.
 - **Interfaces**: any new serialisation format must maintain the UTC-as-zero-value invariant. SQL NULL must be rejected explicitly (return an error). JSON `null` follows the Go standard — ignore it and leave the receiver unchanged (see [`encoding/json.Unmarshaler`](https://pkg.go.dev/encoding/json#Unmarshaler)).
 - **Linting**: golangci-lint is configured in [.golangci.yaml](.golangci.yaml). Key linters: `errcheck`, `staticcheck`, `gosec`, `errorlint`, `testifylint`, `testpackage`, `wsl_v5`. Do not add `//nolint` directives without a clear justification comment.
+- **Git hooks**: [prek](https://prek.j178.dev/) runs the hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml), including `lint` and `test`, on every commit. `make check` runs them over all files. Install them with `prek install --allow-missing-config` (the devcontainer does this); prefix it with `mise exec --` if mise is not activated in your shell. Commits also need `go` and `golangci-lint` on `PATH`, from mise or your own install. A hook must never call `make check`, because that runs prek again. Do not edit files until a commit finishes: prek takes unstaged edits out of the working tree while the hooks run, and an edit saved in that time can be lost for good. If a commit was killed and unstaged edits are missing, restore them with `git apply ~/.cache/prek/patches/<file>.patch`.
