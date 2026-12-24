@@ -821,6 +821,7 @@ func TestTimeZone_UnmarshalText(t *testing.T) {
 		},
 		{
 			name:         "Empty",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			data:         []byte(""),
 			wantTimeZone: tz.TimeZone{},
 			wantErr:      false,
