@@ -1,17 +1,17 @@
 package tz_test
 
 import (
+	"bytes"
 	"database/sql/driver"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata"
 
 	"github.com/min0625/tz"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // TestMain points ZONEINFO at testdata/zoneinfo, so that time.LoadLocation
@@ -40,11 +40,74 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
+func requireNoError(t *testing.T, err error) {
+	t.Helper()
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func requireError(t *testing.T, err error) {
+	t.Helper()
+
+	if err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+}
+
+func requireEqualError(t *testing.T, err error, want string) {
+	t.Helper()
+
+	if err == nil {
+		t.Fatalf("expected error %q, got nil", want)
+	}
+
+	if err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
+// assertEqual compares with reflect.DeepEqual, as testify's assert.Equal did,
+// so two TimeZone values match when their locations hold the same data, even
+// at distinct pointers.
+func assertEqual[T any](t *testing.T, want, got T) {
+	t.Helper()
+
+	if !reflect.DeepEqual(want, got) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// assertEqualBytes compares with bytes.Equal, as testify's assert.Equal did
+// for []byte, so nil and empty slices match.
+func assertEqualBytes(t *testing.T, want, got []byte) {
+	t.Helper()
+
+	if !bytes.Equal(want, got) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func assertPanics(t *testing.T, f func()) {
+	t.Helper()
+
+	defer func() {
+		t.Helper()
+
+		if recover() == nil {
+			t.Error("expected a panic")
+		}
+	}()
+
+	f()
+}
+
 func mustLoadTimeZone(t *testing.T, name string) tz.TimeZone {
 	t.Helper()
 
 	z, err := tz.LoadTimeZone(name)
-	require.NoError(t, err)
+	requireNoError(t, err)
 
 	return z
 }
@@ -95,12 +158,12 @@ func TestLoadTimeZone(t *testing.T) {
 
 			got, err := tz.LoadTimeZone(tt.name)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqual(t, tt.want, got)
 		})
 	}
 }
@@ -148,14 +211,14 @@ func TestMustLoadTimeZone(t *testing.T) {
 			t.Parallel()
 
 			if tt.wantPanic {
-				assert.Panics(t, func() {
+				assertPanics(t, func() {
 					tz.MustLoadTimeZone(tt.name)
 				})
 
 				return
 			}
 
-			assert.Equal(t, tt.want, tz.MustLoadTimeZone(tt.name))
+			assertEqual(t, tt.want, tz.MustLoadTimeZone(tt.name))
 		})
 	}
 }
@@ -221,12 +284,12 @@ func TestTimeZone_LocalSetToUTC(t *testing.T) {
 
 			err := tt.load(&got)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqual(t, tt.want, got)
 		})
 	}
 }
@@ -246,12 +309,13 @@ func TestTimeZone_LoadString_RejectsLocaltime(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := time.LoadLocation(name)
-			require.NoError(t, err, "the fixture must make time.LoadLocation accept the name")
+			if _, err := time.LoadLocation(name); err != nil {
+				t.Fatalf("the fixture must make time.LoadLocation accept the name: %v", err)
+			}
 
 			z := mustLoadTimeZone(t, "Asia/Tokyo")
-			require.Error(t, z.LoadString(name))
-			assert.Equal(t, mustLoadTimeZone(t, "Asia/Tokyo"), z)
+			requireError(t, z.LoadString(name))
+			assertEqual(t, mustLoadTimeZone(t, "Asia/Tokyo"), z)
 		})
 	}
 }
@@ -297,14 +361,17 @@ func TestTimeZone_LoadString_InvalidNameError(t *testing.T) {
 			t.Parallel()
 
 			var z tz.TimeZone
-			require.EqualError(t, z.LoadString(tt.s), tt.want)
+			requireEqualError(t, z.LoadString(tt.s), tt.want)
 		})
 	}
 }
 
 func TestTimeZone_Location_ZeroValueReturnUTC(t *testing.T) {
 	t.Parallel()
-	assert.Same(t, tz.TimeZone{}.Location(), time.UTC)
+
+	if (tz.TimeZone{}).Location() != time.UTC {
+		t.Error("Location() must return the time.UTC pointer")
+	}
 }
 
 func TestTimeZone_Location_NonUTC(t *testing.T) {
@@ -313,8 +380,11 @@ func TestTimeZone_Location_NonUTC(t *testing.T) {
 	z := mustLoadTimeZone(t, "America/New_York")
 	loc := z.Location()
 
-	assert.Equal(t, "America/New_York", loc.String())
-	assert.NotSame(t, loc, time.UTC)
+	assertEqual(t, "America/New_York", loc.String())
+
+	if loc == time.UTC {
+		t.Error("Location() must not return the time.UTC pointer")
+	}
 }
 
 func TestTimeZone_Equal(t *testing.T) {
@@ -361,8 +431,8 @@ func TestTimeZone_Equal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tt.want, tt.z.Equal(tt.o))
-			assert.Equal(t, tt.want, tt.o.Equal(tt.z))
+			assertEqual(t, tt.want, tt.z.Equal(tt.o))
+			assertEqual(t, tt.want, tt.o.Equal(tt.z))
 		})
 	}
 }
@@ -450,12 +520,12 @@ func TestTimeZone_LoadString(t *testing.T) {
 
 			err := z.LoadString(tt.data)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.wantTimeZone, z)
+			assertEqual(t, tt.wantTimeZone, z)
 		})
 	}
 }
@@ -492,7 +562,7 @@ func TestTimeZone_String(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, tt.z.String())
+			assertEqual(t, tt.want, tt.z.String())
 		})
 	}
 }
@@ -568,12 +638,12 @@ func TestTimeZone_Scan(t *testing.T) {
 
 			err := z.Scan(tt.value)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.wantTimeZone, z)
+			assertEqual(t, tt.wantTimeZone, z)
 		})
 	}
 }
@@ -606,12 +676,12 @@ func TestTimeZone_Value(t *testing.T) {
 
 			got, err := tt.z.Value()
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqual(t, tt.want, got)
 		})
 	}
 }
@@ -652,12 +722,12 @@ func TestTimeZone_AppendText(t *testing.T) {
 
 			got, err := tt.z.AppendText(tt.prefix)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqualBytes(t, tt.want, got)
 		})
 	}
 }
@@ -690,12 +760,12 @@ func TestTimeZone_MarshalText(t *testing.T) {
 
 			got, err := tt.z.MarshalText()
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqualBytes(t, tt.want, got)
 		})
 	}
 }
@@ -757,12 +827,12 @@ func TestTimeZone_UnmarshalText(t *testing.T) {
 
 			err := z.UnmarshalText(tt.data)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.wantTimeZone, z)
+			assertEqual(t, tt.wantTimeZone, z)
 		})
 	}
 }
@@ -795,12 +865,12 @@ func TestTimeZone_MarshalJSON(t *testing.T) {
 
 			got, err := tt.z.MarshalJSON()
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.want, got)
+			assertEqualBytes(t, tt.want, got)
 		})
 	}
 }
@@ -870,12 +940,12 @@ func TestTimeZone_UnmarshalJSON(t *testing.T) {
 
 			err := z.UnmarshalJSON(tt.data)
 			if tt.wantErr {
-				require.Error(t, err)
+				requireError(t, err)
 			} else {
-				require.NoError(t, err)
+				requireNoError(t, err)
 			}
 
-			assert.Equal(t, tt.wantTimeZone, z)
+			assertEqual(t, tt.wantTimeZone, z)
 		})
 	}
 }
@@ -890,11 +960,11 @@ func TestTimeZone_JSONRoundTrip(t *testing.T) {
 			original := mustLoadTimeZone(t, name)
 
 			data, err := original.MarshalJSON()
-			require.NoError(t, err)
+			requireNoError(t, err)
 
 			var decoded tz.TimeZone
-			require.NoError(t, decoded.UnmarshalJSON(data))
-			assert.Equal(t, original, decoded)
+			requireNoError(t, decoded.UnmarshalJSON(data))
+			assertEqual(t, original, decoded)
 		})
 	}
 }
@@ -909,11 +979,11 @@ func TestTimeZone_TextRoundTrip(t *testing.T) {
 			original := mustLoadTimeZone(t, name)
 
 			text, err := original.MarshalText()
-			require.NoError(t, err)
+			requireNoError(t, err)
 
 			var decoded tz.TimeZone
-			require.NoError(t, decoded.UnmarshalText(text))
-			assert.Equal(t, original, decoded)
+			requireNoError(t, decoded.UnmarshalText(text))
+			assertEqual(t, original, decoded)
 		})
 	}
 }
@@ -928,11 +998,11 @@ func TestTimeZone_SQLRoundTrip(t *testing.T) {
 			original := mustLoadTimeZone(t, name)
 
 			v, err := original.Value()
-			require.NoError(t, err)
+			requireNoError(t, err)
 
 			var decoded tz.TimeZone
-			require.NoError(t, decoded.Scan(v))
-			assert.Equal(t, original, decoded)
+			requireNoError(t, decoded.Scan(v))
+			assertEqual(t, original, decoded)
 		})
 	}
 }
