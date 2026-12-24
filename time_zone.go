@@ -164,9 +164,11 @@ func (z TimeZone) String() string {
 
 // Scan implements the sql.Scanner interface.
 // It accepts a string or []byte value containing an IANA time zone name.
+// An empty string means UTC, as with [TimeZone.LoadString].
 // NULL values are not supported and will return an error.
 // To read a column that allows NULL, use a variable of type *TimeZone or
 // [sql.Null] instead.
+// On error z is not modified.
 func (z *TimeZone) Scan(value any) error {
 	var ns sql.NullString
 	if err := ns.Scan(value); err != nil {
@@ -201,6 +203,8 @@ func (z TimeZone) MarshalText() (text []byte, err error) {
 
 // UnmarshalText implements the encoding.TextUnmarshaler interface.
 // It decodes an IANA time zone name from text.
+// Empty text means UTC, as with [TimeZone.LoadString].
+// On error z is not modified.
 func (z *TimeZone) UnmarshalText(text []byte) error {
 	return z.LoadString(string(text))
 }
@@ -213,10 +217,12 @@ func (z TimeZone) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements the json.Unmarshaler interface.
 // It decodes an IANA time zone name from a JSON string.
+// An empty string means UTC, as with [TimeZone.LoadString].
 // A JSON null value is ignored and leaves the receiver unchanged.
+// On error z is not modified.
 func (z *TimeZone) UnmarshalJSON(data []byte) error {
 	// Ignore null, like in the main JSON package.
-	// See: https://pkg.go.dev/encoding/json#Unmarshaler.
+	// See: https://pkg.go.dev/encoding/json#Unmarshal.
 	if string(data) == "null" {
 		return nil
 	}

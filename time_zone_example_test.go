@@ -1,6 +1,7 @@
 package tz_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -15,14 +16,9 @@ func ExampleTimeZone() {
 		panic(err)
 	}
 
-	fmt.Println(z.String())
-
-	// Location returns a *time.Location that can be applied to a time.Time.
-	loc := z.Location()
-	fmt.Println(time.Time{}.In(loc).Location().String())
+	fmt.Println(z)
 
 	// Output:
-	// America/New_York
 	// America/New_York
 }
 
@@ -37,6 +33,20 @@ func ExampleTimeZone_zeroValue() {
 
 	// Output:
 	// true
+}
+
+func ExampleTimeZone_Location() {
+	t := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+
+	z := tz.MustLoadTimeZone("America/New_York")
+	fmt.Println(t.In(z.Location()))
+
+	// The zero value is UTC.
+	fmt.Println(t.In(tz.TimeZone{}.Location()))
+
+	// Output:
+	// 2025-12-31 19:00:00 -0500 EST
+	// 2026-01-01 00:00:00 +0000 UTC
 }
 
 func ExampleTimeZone_Equal() {
@@ -60,20 +70,20 @@ func ExampleTimeZone_Equal() {
 func ExampleLoadTimeZone_errors() {
 	// "Local" is always rejected.
 	_, err := tz.LoadTimeZone("Local")
-	fmt.Println(err != nil)
+	fmt.Println(err)
 
 	// So is a path spelling of a name.
 	_, err = tz.LoadTimeZone("./UTC")
-	fmt.Println(err != nil)
+	fmt.Println(err)
 
 	// An unknown name is rejected too.
 	_, err = tz.LoadTimeZone("Not/A_Zone")
-	fmt.Println(err != nil)
+	fmt.Println(err)
 
 	// Output:
-	// true
-	// true
-	// true
+	// invalid TimeZone: "Local"
+	// invalid TimeZone: "./UTC"
+	// invalid TimeZone: "Not/A_Zone"
 }
 
 func ExampleMustLoadTimeZone() {
@@ -110,10 +120,29 @@ func ExampleTimeZone_Scan() {
 		panic(err)
 	}
 
-	fmt.Println(time.Time{}.In(z.Location()).Location().String())
+	fmt.Println(z)
 
 	// Output:
 	// America/New_York
+}
+
+func ExampleTimeZone_Scan_null() {
+	// Scanning NULL into a TimeZone is an error.
+	var z tz.TimeZone
+
+	fmt.Println(z.Scan(nil))
+
+	// If the column allows NULL, use sql.Null (or *tz.TimeZone) instead.
+	var n sql.Null[tz.TimeZone]
+	if err := n.Scan(nil); err != nil {
+		panic(err)
+	}
+
+	fmt.Println(n.Valid)
+
+	// Output:
+	// converting NULL to TimeZone is unsupported
+	// false
 }
 
 func ExampleTimeZone_Value() {
@@ -151,8 +180,11 @@ func ExampleUTCTimeZone() {
 func ExampleTimeZone_AppendText() {
 	z := tz.MustLoadTimeZone("Asia/Tokyo")
 
-	b := []byte("zone=")
-	b, _ = z.AppendText(b)
+	b, err := z.AppendText([]byte("zone="))
+	if err != nil {
+		panic(err)
+	}
+
 	fmt.Println(string(b))
 
 	// Output:
@@ -161,7 +193,12 @@ func ExampleTimeZone_AppendText() {
 
 func ExampleTimeZone_MarshalText() {
 	z := tz.MustLoadTimeZone("Asia/Tokyo")
-	text, _ := z.MarshalText()
+
+	text, err := z.MarshalText()
+	if err != nil {
+		panic(err)
+	}
+
 	fmt.Println(string(text))
 
 	// Output:
@@ -170,8 +207,10 @@ func ExampleTimeZone_MarshalText() {
 
 func ExampleTimeZone_UnmarshalText() {
 	var z tz.TimeZone
+	if err := z.UnmarshalText([]byte("Asia/Tokyo")); err != nil {
+		panic(err)
+	}
 
-	_ = z.UnmarshalText([]byte("Asia/Tokyo"))
 	fmt.Println(z)
 
 	// Output:
@@ -209,8 +248,10 @@ func ExampleTimeZone_UnmarshalJSON() {
 	data := []byte(`{"name":"Meeting","time_zone":"Europe/London"}`)
 
 	var e Event
+	if err := json.Unmarshal(data, &e); err != nil {
+		panic(err)
+	}
 
-	_ = json.Unmarshal(data, &e)
 	fmt.Println(e.Name, e.TimeZone)
 
 	// Output:

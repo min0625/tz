@@ -426,6 +426,18 @@ func TestTimeZone_Equal(t *testing.T) {
 			o:    tz.TimeZone{},
 			want: false,
 		},
+		{
+			name: "AliasOfUTC",
+			z:    mustLoadTimeZone(t, "Etc/UTC"),
+			o:    tz.TimeZone{},
+			want: false,
+		},
+		{
+			name: "Alias",
+			z:    mustLoadTimeZone(t, "Asia/Calcutta"),
+			o:    mustLoadTimeZone(t, "Asia/Kolkata"),
+			want: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -449,12 +461,14 @@ func TestTimeZone_LoadString(t *testing.T) {
 	}{
 		{
 			name:         "Empty",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			data:         "",
 			wantTimeZone: tz.TimeZone{},
 			wantErr:      false,
 		},
 		{
 			name:         "UTC",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			data:         "UTC",
 			wantTimeZone: mustLoadTimeZone(t, "UTC"),
 			wantErr:      false,
@@ -577,6 +591,13 @@ func TestTimeZone_Scan(t *testing.T) {
 		wantTimeZone tz.TimeZone
 		wantErr      bool
 	}{
+		{
+			name:         "string_Empty",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			value:        "",
+			wantTimeZone: tz.TimeZone{},
+			wantErr:      false,
+		},
 		{
 			name:         "string_UTC",
 			value:        "UTC",
@@ -800,6 +821,7 @@ func TestTimeZone_UnmarshalText(t *testing.T) {
 		},
 		{
 			name:         "Empty",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			data:         []byte(""),
 			wantTimeZone: tz.TimeZone{},
 			wantErr:      false,
@@ -886,6 +908,13 @@ func TestTimeZone_UnmarshalJSON(t *testing.T) {
 		wantErr      bool
 	}{
 		{
+			name:         "Empty",
+			giveTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			data:         []byte(`""`),
+			wantTimeZone: tz.TimeZone{},
+			wantErr:      false,
+		},
+		{
 			name:         "UTC",
 			data:         []byte(`"UTC"`),
 			wantTimeZone: mustLoadTimeZone(t, "UTC"),
@@ -894,6 +923,12 @@ func TestTimeZone_UnmarshalJSON(t *testing.T) {
 		{
 			name:         "America/New_York",
 			data:         []byte(`"America/New_York"`),
+			wantTimeZone: mustLoadTimeZone(t, "America/New_York"),
+			wantErr:      false,
+		},
+		{
+			name:         "EscapedSlash",
+			data:         []byte(`"America\/New_York"`),
 			wantTimeZone: mustLoadTimeZone(t, "America/New_York"),
 			wantErr:      false,
 		},
