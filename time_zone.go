@@ -37,6 +37,8 @@ import (
 // name are not guaranteed to be ==. (Comparing against the zero value with
 // == is safe, since the zero value holds a nil pointer.) For the same reason,
 // do not use TimeZone as a map key; key by [TimeZone.String] instead.
+//
+//nolint:recvcheck // Scan, LoadString and Unmarshal* must mutate; other methods stay value receivers so the zero value is UTC.
 type TimeZone struct {
 	loc *time.Location
 }

@@ -7,7 +7,7 @@ It has no external dependencies beyond the standard library (test-only dependenc
 
 ## Architecture
 
-- **[time_zone.go](time_zone.go)** — the entire public API: `TimeZone` struct, `UTCTimeZone` sentinel, `LoadTimeZone`, and method implementations of `Location`, `LoadString`, `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextMarshaler/Unmarshaler`, `json.Marshaler/Unmarshaler`.
+- **[time_zone.go](time_zone.go)** — the entire public API: `TimeZone` struct, `UTCTimeZone` sentinel, `LoadTimeZone`, `MustLoadTimeZone`, and method implementations of `Location`, `Equal`, `LoadString`, `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextAppender`, `encoding.TextMarshaler/Unmarshaler`, `json.Marshaler/Unmarshaler`.
 - **[time_zone_test.go](time_zone_test.go)** — table-driven unit tests in package `tz_test`. Embeds the IANA database via `_ "time/tzdata"`. Its `TestMain` points `ZONEINFO` at [testdata/zoneinfo/](testdata/zoneinfo/), whose `Localtime` file makes `time.LoadLocation` accept that non-IANA name on every platform. Do not add a second spelling of it: names that differ only in case collide on case-insensitive file systems.
 - **[time_zone_example_test.go](time_zone_example_test.go)** — runnable `Example*` tests in package `tz_test`.
 
@@ -15,10 +15,18 @@ It has no external dependencies beyond the standard library (test-only dependenc
 
 ```sh
 make test    # go test -race -failfast ./...
-make lint    # golangci-lint config verify + golangci-lint run
-make fix     # lint with auto-fix
+make lint    # golangci-lint config verify + run; reports only issues new since NEW_FROM_REV (default HEAD)
+make fix     # go mod tidy + lint with auto-fix, same NEW_FROM_REV scope
 make check   # every prek hook over all files (check-tidy + lint + test included)
 ```
+
+Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.lock](mise.lock). To upgrade a tool, change its version in `mise.toml`, run `mise lock`, and commit both files; CI fails if they disagree. Dependabot does not cover mise, so these upgrades are manual.
+
+## CI
+
+After changing any `uses:` in [.github/workflows/](.github/workflows/), run `gh actions-lock` (install it once with `gh extension install github/gh-actions-lock`) and commit `.github/workflows/actions.lock`; never edit that file by hand. `verify-lockfile.yml` checks it.
+
+Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull requests for action updates and for hook revisions in [.pre-commit-config.yaml](.pre-commit-config.yaml). Pin each remote hook to a commit SHA with a `# frozen: <tag>` comment, because tags can be moved; `prek update` writes both (`update.freeze` is set).
 
 ## Code Conventions
 
