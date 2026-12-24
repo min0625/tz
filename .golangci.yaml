@@ -167,10 +167,3 @@ linters:
         linters:
           - goconst # repeated literals are normal in table-driven tests
           - reassign # tests borrow os.Stdin/os.Args and restore them afterwards
-      # TimeZone intentionally mixes receivers: Scan/LoadString/Unmarshal* need
-      # pointer receivers to mutate, while the rest stay value receivers to keep
-      # the zero-value-as-UTC value semantics.
-      - linters:
-          - recvcheck
-        path: time_zone.go
-        text: 'the methods of "TimeZone"'
