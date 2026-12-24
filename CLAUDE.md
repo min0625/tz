@@ -3,7 +3,7 @@
 ## Overview
 
 `github.com/min0625/tz` is a small, single-file Go library that provides a `TimeZone` type backed by the IANA time zone database.
-It has no external dependencies beyond the standard library (test-only dependency: `testify`).
+It has no dependencies beyond the standard library, not even in tests.
 
 ## Architecture
 
