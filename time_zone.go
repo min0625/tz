@@ -222,7 +222,7 @@ func (z TimeZone) MarshalJSON() ([]byte, error) {
 // On error z is not modified.
 func (z *TimeZone) UnmarshalJSON(data []byte) error {
 	// Ignore null, like in the main JSON package.
-	// See: https://pkg.go.dev/encoding/json#Unmarshaler.
+	// See: https://pkg.go.dev/encoding/json#Unmarshal.
 	if string(data) == "null" {
 		return nil
 	}
