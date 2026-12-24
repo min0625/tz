@@ -13,7 +13,7 @@
 - **IANA 名稱** — 接受任何 [IANA 時區資料庫](https://www.iana.org/time-zones) 名稱（例如 `"America/New_York"`）。`time.LoadLocation` 可能接受的路徑寫法（例如 `"./UTC"`）則會[被拒絕](#可接受的名稱)。
 - **不支援 `"Local"`** — `"Local"` 和 `"localtime"` 在不同機器上代表不同時區，一律以錯誤拒絕。
 - **相等判斷** — 請使用 `Equal` 方法進行比較；由於 `TimeZone` 內含 `*time.Location` 指標，`==` 僅適用於與零值比較。
-- **豐富的介面支援** — 實作 `fmt.Stringer`、`sql.Scanner`、`driver.Valuer`、`encoding.TextMarshaler/Unmarshaler` 及 `json.Marshaler/Unmarshaler`。
+- **豐富的介面支援** — 實作 `fmt.Stringer`、`sql.Scanner`、`driver.Valuer`、`encoding.TextAppender`、`encoding.TextMarshaler/Unmarshaler` 及 `json.Marshaler/Unmarshaler`。
 - **零相依** — 完全建構於標準函式庫之上。
 
 ## 安裝
@@ -72,6 +72,7 @@ func main() {
 
 - 有些系統會多安裝一些不是 IANA 名稱、但也能載入的檔案，例如 `"posixrules"`。換到另一台機器可能無法載入。
 - 空字串會被當成 UTC。如果時區是必填，請先自行檢查是否為空字串。
+- 把 JSON 解碼到新的 struct 時，缺少欄位、`null` 和 `""` 都會得到 UTC，而且不會回傳錯誤。如果欄位型別是 `*tz.TimeZone`，前兩種情況會是 `nil`，可以和 UTC 區分。如果三種都要拒絕，請先解碼成 `string`，確認不是空字串後再呼叫 `LoadTimeZone`。
 - 大小寫是否必須相符，取決於時區資料從哪裡讀取。在不分大小寫的檔案系統上（例如 macOS 預設），`"utc"` 和 `"asia/taipei"` 可以載入；在其他環境（例如 Linux）則會回傳錯誤。載入後會保留這個拼法，所以 `"utc"` 不是零值，而且換到另一台機器可能無法載入。
 - 有些 IANA 名稱容易誤解，例如 `"Etc/GMT+8"` 其實比 UTC **慢** 8 小時。
 

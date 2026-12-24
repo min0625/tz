@@ -13,7 +13,7 @@ A small Go library providing a `TimeZone` type backed by the IANA time zone data
 - **IANA names** — accepts any [IANA time zone database](https://www.iana.org/time-zones) name (e.g. `"America/New_York"`). Path spellings that `time.LoadLocation` may accept, such as `"./UTC"`, are [rejected](#accepted-names).
 - **No `"Local"`** — the `"Local"` and `"localtime"` time zones, which differ between machines, are always rejected with an error.
 - **Equality** — compare values with the `Equal` method; `==` is only reliable against the zero value, since a `TimeZone` holds a `*time.Location` pointer.
-- **Rich interface support** — implements `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextMarshaler/Unmarshaler`, and `json.Marshaler/Unmarshaler`.
+- **Rich interface support** — implements `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextAppender`, `encoding.TextMarshaler/Unmarshaler`, and `json.Marshaler/Unmarshaler`.
 - **No dependencies** — built entirely on the standard library.
 
 ## Installation
@@ -72,6 +72,7 @@ This is not a full check against the IANA database. When you validate user input
 
 - Some systems install extra files that load although they are not IANA names, such as `"posixrules"`. They may fail to load on another machine.
 - An empty string is accepted as UTC. If a time zone is required, check for an empty string first.
+- When you decode JSON into a new struct, a missing field, `null` and `""` all give UTC, without an error. A `*tz.TimeZone` field is `nil` for the first two, so you can tell them from UTC. To reject all three, decode into a `string`, check that it is not empty, and then call `LoadTimeZone`.
 - Letter case depends on where the time zone database is read from. A case-insensitive file system, such as the macOS default, accepts `"utc"` and `"asia/taipei"`; elsewhere, such as on Linux, they are errors. An accepted name keeps that spelling, so `"utc"` is not the zero value, and it may fail to load on another machine.
 - Some IANA names are easy to misread: `"Etc/GMT+8"` is 8 hours **behind** UTC.
 
