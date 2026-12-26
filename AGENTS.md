@@ -21,7 +21,7 @@ make fix         # go mod tidy + lint with auto-fix, same NEW_FROM_REV scope
 make check       # every prek hook over all files
 ```
 
-Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.lock](mise.lock). To upgrade a tool, change its version in `mise.toml`, run `mise lock`, and commit both files; CI fails if they disagree. Dependabot does not cover mise, so these upgrades are manual.
+Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.lock](mise.lock). To upgrade a tool, change its version in `mise.toml`, run `mise lock`, and commit both files; CI fails if they disagree. Dependabot does not cover mise, so these upgrades are manual. `mise.lock` uses format 5: keep `min_version` in `mise.toml` at 2026.11.15 or later, because older releases cannot read it and install tools without checking the checksums. If `mise lock --upgrade` moves the file to a newer format, raise `min_version` to match.
 
 ## CI
 
