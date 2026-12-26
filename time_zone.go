@@ -45,20 +45,23 @@ type TimeZone struct {
 
 // UTCTimeZone is the zero value TimeZone representing the UTC time zone.
 //
-// Do not use &UTCTimeZone as a *TimeZone value: Scan or decoding JSON writes
+// Do not use &UTCTimeZone as a *TimeZone value: Scan or decoding writes
 // through the pointer and changes this variable for the whole program. Use
 // &TimeZone{} instead.
 var UTCTimeZone = TimeZone{}
 
 var (
-	_ fmt.Stringer             = TimeZone{}
-	_ sql.Scanner              = &TimeZone{}
-	_ driver.Valuer            = TimeZone{}
-	_ encoding.TextAppender    = TimeZone{}
-	_ encoding.TextMarshaler   = TimeZone{}
-	_ encoding.TextUnmarshaler = &TimeZone{}
-	_ json.Marshaler           = TimeZone{}
-	_ json.Unmarshaler         = &TimeZone{}
+	_ fmt.Stringer               = TimeZone{}
+	_ sql.Scanner                = &TimeZone{}
+	_ driver.Valuer              = TimeZone{}
+	_ encoding.TextAppender      = TimeZone{}
+	_ encoding.TextMarshaler     = TimeZone{}
+	_ encoding.TextUnmarshaler   = &TimeZone{}
+	_ encoding.BinaryMarshaler   = TimeZone{}
+	_ encoding.BinaryUnmarshaler = &TimeZone{}
+	_ json.Marshaler             = TimeZone{}
+	_ json.Unmarshaler           = &TimeZone{}
+	_ interface{ IsZero() bool } = TimeZone{} // no exported interface in the standard library
 )
 
 // LoadTimeZone loads a TimeZone by IANA time zone name.
@@ -107,6 +110,19 @@ func (z TimeZone) Location() *time.Location {
 // not equal to "UTC", and "Asia/Calcutta" is not equal to "Asia/Kolkata".
 func (z TimeZone) Equal(other TimeZone) bool {
 	return z.String() == other.String()
+}
+
+// IsZero reports whether z is the zero value, which is UTC. It is the same as
+// z == TimeZone{}. True does not mean that the time zone is missing.
+//
+// Encoders call it to decide what to omit. Without it, the omitempty option of
+// some of them, such as gopkg.in/yaml.v3, omits every TimeZone, because they
+// do not look at unexported fields.
+//
+// Encoders also call it through a pointer: the omitzero option of
+// encoding/json omits a *TimeZone that points to UTC, not only a nil one.
+func (z TimeZone) IsZero() bool {
+	return z.loc == nil
 }
 
 // LoadString loads a TimeZone by IANA time zone name.
@@ -211,6 +227,19 @@ func (z TimeZone) MarshalText() (text []byte, err error) {
 // On error z is not modified.
 func (z *TimeZone) UnmarshalText(text []byte) error {
 	return z.LoadString(string(text))
+}
+
+// MarshalBinary implements the encoding.BinaryMarshaler interface.
+// The binary form is the same as the text form: the IANA name.
+func (z TimeZone) MarshalBinary() (data []byte, err error) {
+	return z.MarshalText()
+}
+
+// UnmarshalBinary implements the encoding.BinaryUnmarshaler interface.
+// It accepts the same input as [TimeZone.UnmarshalText].
+// On error z is not modified.
+func (z *TimeZone) UnmarshalBinary(data []byte) error {
+	return z.UnmarshalText(data)
 }
 
 // MarshalJSON implements the json.Marshaler interface.
