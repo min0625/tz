@@ -13,7 +13,7 @@ A small Go library providing a `TimeZone` type backed by the IANA time zone data
 - **IANA names** — accepts any [IANA time zone database](https://www.iana.org/time-zones) name (e.g. `"America/New_York"`). Path spellings that `time.LoadLocation` may accept, such as `"./UTC"`, are [rejected](#accepted-names).
 - **No `"Local"`** — the `"Local"` and `"localtime"` time zones, which differ between machines, are always rejected with an error.
 - **Equality** — compare values with the `Equal` method; `==` is only reliable against the zero value, since a `TimeZone` holds a `*time.Location` pointer.
-- **Rich interface support** — implements `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextAppender`, `encoding.TextMarshaler/Unmarshaler`, and `json.Marshaler/Unmarshaler`.
+- **Rich interface support** — implements `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextAppender`, `encoding.TextMarshaler/Unmarshaler`, `encoding.BinaryMarshaler/Unmarshaler`, and `json.Marshaler/Unmarshaler`. A package that uses none of these may lose the time zone without an error; store `z.String()` instead.
 - **No dependencies** — built entirely on the standard library.
 
 ## Installation
@@ -80,6 +80,14 @@ This is not a full check against the IANA database. When you validate user input
 
 - Two `TimeZone` values loaded from the same name are not `==`, so they are different map keys. Key maps by `z.String()` instead.
 - `Equal` compares names as loaded, so aliases are not equal: `"Etc/UTC"` and `"UTC"`, or `"Asia/Calcutta"` and `"Asia/Kolkata"`.
+
+### Omitted fields
+
+`omitzero` in JSON, and `omitempty` in YAML packages such as `gopkg.in/yaml.v3`, omit UTC because it is the zero value:
+
+- A `tz.TimeZone` field loses nothing: decoding into a new struct gives UTC again.
+- A `*tz.TimeZone` field that points to UTC is omitted too, so it decodes as `nil`. To tell UTC from `nil`, use `omitempty` in JSON, which omits only `nil`, and do not use `omitempty` in YAML.
+- Some database packages also treat a zero value as "not set", and may store UTC as `NULL` or as the column default. Check this before you use such an option.
 
 ### Nullable columns
 

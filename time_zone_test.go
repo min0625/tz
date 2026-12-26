@@ -3,6 +3,8 @@ package tz_test
 import (
 	"bytes"
 	"database/sql/driver"
+	"encoding/gob"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -482,6 +484,44 @@ func TestTimeZone_Equal(t *testing.T) {
 	}
 }
 
+func TestTimeZone_IsZero(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		z    tz.TimeZone
+		want bool
+	}{
+		{
+			name: "ZeroValue",
+			z:    tz.TimeZone{},
+			want: true,
+		},
+		{
+			name: "UTC",
+			z:    mustLoadTimeZone(t, "UTC"),
+			want: true,
+		},
+		{
+			name: "AliasOfUTC",
+			z:    mustLoadTimeZone(t, "Etc/UTC"),
+			want: false,
+		},
+		{
+			name: "America/New_York",
+			z:    mustLoadTimeZone(t, "America/New_York"),
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertEqual(t, tt.want, tt.z.IsZero())
+		})
+	}
+}
+
 func TestTimeZone_LoadString(t *testing.T) {
 	t.Parallel()
 
@@ -892,6 +932,33 @@ func TestTimeZone_UnmarshalText(t *testing.T) {
 	}
 }
 
+// TestTimeZone_MarshalBinary checks the exact bytes: users store them, so the
+// format must not change.
+func TestTimeZone_MarshalBinary(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"UTC", "Asia/Tokyo"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := mustLoadTimeZone(t, name).MarshalBinary()
+			requireNoError(t, err)
+			assertEqualBytes(t, []byte(name), got)
+		})
+	}
+}
+
+// TestTimeZone_UnmarshalBinary checks only the error case: the gob round trip
+// covers success, and TestTimeZone_UnmarshalText covers the other inputs.
+func TestTimeZone_UnmarshalBinary(t *testing.T) {
+	t.Parallel()
+
+	z := mustLoadTimeZone(t, "America/New_York")
+
+	requireError(t, z.UnmarshalBinary([]byte("Local")))
+	assertEqual(t, mustLoadTimeZone(t, "America/New_York"), z)
+}
+
 func TestTimeZone_MarshalJSON(t *testing.T) {
 	t.Parallel()
 
@@ -1018,6 +1085,55 @@ func TestTimeZone_UnmarshalJSON(t *testing.T) {
 	}
 }
 
+// TestTimeZone_JSONFieldMarshal checks whole structs: encoding/json decides from
+// the field type and the tag what to omit, which calling MarshalJSON cannot show.
+func TestTimeZone_JSONFieldMarshal(t *testing.T) {
+	t.Parallel()
+
+	type fields struct {
+		Value         tz.TimeZone  `json:"value"`
+		ValueOmitZero tz.TimeZone  `json:"value_omitzero,omitzero"`
+		Ptr           *tz.TimeZone `json:"ptr"`
+		PtrOmitEmpty  *tz.TimeZone `json:"ptr_omitempty,omitempty"`
+		PtrOmitZero   *tz.TimeZone `json:"ptr_omitzero,omitzero"`
+	}
+
+	utc := mustLoadTimeZone(t, "UTC")
+	tokyo := mustLoadTimeZone(t, "Asia/Tokyo")
+
+	tests := []struct {
+		name string
+		give fields
+		want string
+	}{
+		{
+			name: "ZeroValue",
+			give: fields{},
+			want: `{"value":"UTC","ptr":null}`,
+		},
+		{
+			name: "UTC",
+			give: fields{utc, utc, &utc, &utc, &utc},
+			want: `{"value":"UTC","ptr":"UTC","ptr_omitempty":"UTC"}`,
+		},
+		{
+			name: "Asia/Tokyo",
+			give: fields{tokyo, tokyo, &tokyo, &tokyo, &tokyo},
+			want: `{"value":"Asia/Tokyo","value_omitzero":"Asia/Tokyo",` +
+				`"ptr":"Asia/Tokyo","ptr_omitempty":"Asia/Tokyo","ptr_omitzero":"Asia/Tokyo"}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := json.Marshal(tt.give)
+			requireNoError(t, err)
+			assertEqual(t, tt.want, string(got))
+		})
+	}
+}
+
 func TestTimeZone_JSONRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -1051,6 +1167,31 @@ func TestTimeZone_TextRoundTrip(t *testing.T) {
 
 			var decoded tz.TimeZone
 			requireNoError(t, decoded.UnmarshalText(text))
+			assertEqual(t, original, decoded)
+		})
+	}
+}
+
+// TestTimeZone_GobRoundTrip uses a struct field, because encoding/gob rejects
+// the whole struct if a field has no exported fields and no binary methods.
+func TestTimeZone_GobRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	type event struct {
+		TimeZone tz.TimeZone
+	}
+
+	for _, name := range []string{"", "UTC", "America/New_York", "Asia/Tokyo", "Europe/London"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			original := event{TimeZone: mustLoadTimeZone(t, name)}
+
+			var buf bytes.Buffer
+			requireNoError(t, gob.NewEncoder(&buf).Encode(original))
+
+			var decoded event
+			requireNoError(t, gob.NewDecoder(&buf).Decode(&decoded))
 			assertEqual(t, original, decoded)
 		})
 	}

@@ -67,6 +67,27 @@ func ExampleTimeZone_Equal() {
 	// true
 }
 
+func ExampleTimeZone_IsZero_pointer() {
+	type Event struct {
+		A *tz.TimeZone `json:"a,omitzero"`
+		B *tz.TimeZone `json:"b,omitempty"`
+	}
+
+	utc := tz.MustLoadTimeZone("UTC")
+
+	// omitzero calls IsZero, so it omits a pointer to UTC. omitempty omits
+	// only a nil pointer.
+	data, err := json.Marshal(Event{A: &utc, B: &utc})
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(string(data))
+
+	// Output:
+	// {"b":"UTC"}
+}
+
 func ExampleLoadTimeZone_errors() {
 	// "Local" is always rejected.
 	_, err := tz.LoadTimeZone("Local")
@@ -208,6 +229,32 @@ func ExampleTimeZone_MarshalText() {
 func ExampleTimeZone_UnmarshalText() {
 	var z tz.TimeZone
 	if err := z.UnmarshalText([]byte("Asia/Tokyo")); err != nil {
+		panic(err)
+	}
+
+	fmt.Println(z)
+
+	// Output:
+	// Asia/Tokyo
+}
+
+func ExampleTimeZone_MarshalBinary() {
+	z := tz.MustLoadTimeZone("Asia/Tokyo")
+
+	data, err := z.MarshalBinary()
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Printf("%q\n", data)
+
+	// Output:
+	// "Asia/Tokyo"
+}
+
+func ExampleTimeZone_UnmarshalBinary() {
+	var z tz.TimeZone
+	if err := z.UnmarshalBinary([]byte("Asia/Tokyo")); err != nil {
 		panic(err)
 	}
 

@@ -13,7 +13,7 @@
 - **IANA 名稱** — 接受任何 [IANA 時區資料庫](https://www.iana.org/time-zones) 名稱（例如 `"America/New_York"`）。`time.LoadLocation` 可能接受的路徑寫法（例如 `"./UTC"`）則會[被拒絕](#可接受的名稱)。
 - **不支援 `"Local"`** — `"Local"` 和 `"localtime"` 在不同機器上代表不同時區，一律以錯誤拒絕。
 - **相等判斷** — 請使用 `Equal` 方法進行比較；由於 `TimeZone` 內含 `*time.Location` 指標，`==` 僅適用於與零值比較。
-- **豐富的介面支援** — 實作 `fmt.Stringer`、`sql.Scanner`、`driver.Valuer`、`encoding.TextAppender`、`encoding.TextMarshaler/Unmarshaler` 及 `json.Marshaler/Unmarshaler`。
+- **豐富的介面支援** — 實作 `fmt.Stringer`、`sql.Scanner`、`driver.Valuer`、`encoding.TextAppender`、`encoding.TextMarshaler/Unmarshaler`、`encoding.BinaryMarshaler/Unmarshaler` 及 `json.Marshaler/Unmarshaler`。如果套件不使用這些介面，可能會遺失時區而不回報錯誤，請改存 `z.String()`。
 - **零相依** — 完全建構於標準函式庫之上。
 
 ## 安裝
@@ -80,6 +80,14 @@ func main() {
 
 - 從同一個名稱載入兩次的 `TimeZone` 不會 `==`，當 map key 會變成不同的鍵。請改用 `z.String()` 當 key。
 - `Equal` 比對的是載入時的名稱，所以別名不相等，例如 `"Etc/UTC"` 和 `"UTC"`、`"Asia/Calcutta"` 和 `"Asia/Kolkata"`。
+
+### 被省略的欄位
+
+UTC 是零值，所以 JSON 的 `omitzero`，以及 `gopkg.in/yaml.v3` 等 YAML 套件的 `omitempty`，都會省略它：
+
+- `tz.TimeZone` 欄位不會遺失資料：解碼到新的 struct 時會再得到 UTC。
+- 指向 UTC 的 `*tz.TimeZone` 欄位也會被省略，解碼後會變成 `nil`。如果需要區分 UTC 和 `nil`，JSON 請改用只省略 `nil` 的 `omitempty`，YAML 則不要使用 `omitempty`。
+- 有些資料庫套件也會把零值當成「沒有填」，可能把 UTC 存成 `NULL` 或欄位的預設值。使用這類選項前請先確認。
 
 ### 允許 NULL 的欄位
 
