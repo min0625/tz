@@ -44,6 +44,10 @@ type TimeZone struct {
 }
 
 // UTCTimeZone is the zero value TimeZone representing the UTC time zone.
+//
+// Do not use &UTCTimeZone as a *TimeZone value: Scan or decoding JSON writes
+// through the pointer and changes this variable for the whole program. Use
+// &TimeZone{} instead.
 var UTCTimeZone = TimeZone{}
 
 var (

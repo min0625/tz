@@ -239,6 +239,29 @@ func ExampleTimeZone_MarshalJSON() {
 	// {"name":"Meeting","time_zone":"Europe/London"}
 }
 
+func ExampleTimeZone_MarshalJSON_omitzero() {
+	type Event struct {
+		Name string `json:"name"`
+		// UTC is the zero value, so omitzero omits it. omitempty does not.
+		TimeZone tz.TimeZone `json:"time_zone,omitzero"`
+	}
+
+	e := Event{
+		Name:     "Meeting",
+		TimeZone: tz.MustLoadTimeZone("UTC"),
+	}
+
+	data, err := json.Marshal(e)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(string(data))
+
+	// Output:
+	// {"name":"Meeting"}
+}
+
 func ExampleTimeZone_UnmarshalJSON() {
 	type Event struct {
 		Name     string      `json:"name"`
