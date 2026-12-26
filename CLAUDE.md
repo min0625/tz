@@ -8,7 +8,7 @@ It has no dependencies beyond the standard library, not even in tests.
 ## Architecture
 
 - **[time_zone.go](time_zone.go)** — the entire public API: `TimeZone` struct, `UTCTimeZone` sentinel, `LoadTimeZone`, `MustLoadTimeZone`, and method implementations of `Location`, `Equal`, `LoadString`, `fmt.Stringer`, `sql.Scanner`, `driver.Valuer`, `encoding.TextAppender`, `encoding.TextMarshaler/Unmarshaler`, `json.Marshaler/Unmarshaler`.
-- **[time_zone_test.go](time_zone_test.go)** — table-driven unit tests in package `tz_test`. Embeds the IANA database via `_ "time/tzdata"`. Its `TestMain` points `ZONEINFO` at [testdata/zoneinfo/](testdata/zoneinfo/), whose `Localtime` file makes `time.LoadLocation` accept that non-IANA name on every platform. Do not add a second spelling of it: names that differ only in case collide on case-insensitive file systems.
+- **[time_zone_test.go](time_zone_test.go)** — table-driven unit tests in package `tz_test`. Embeds the IANA database via `_ "time/tzdata"`. Its `TestMain` points `ZONEINFO` at a temporary directory with a generated `Localtime` file, which makes `time.LoadLocation` accept that non-IANA name on every platform. Keep it generated, not in `testdata/`: the `go test` result cache does not track files that the `time` package reads.
 - **[time_zone_example_test.go](time_zone_example_test.go)** — runnable `Example*` tests in package `tz_test`.
 
 ## Build and Test
