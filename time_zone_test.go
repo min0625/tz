@@ -14,22 +14,39 @@ import (
 	"github.com/min0625/tz"
 )
 
-// TestMain points ZONEINFO at testdata/zoneinfo, so that time.LoadLocation
-// accepts "Localtime" on every platform. It is not an IANA name, but many
-// systems install a "localtime" file that holds the time zone of the machine.
+// TestMain points ZONEINFO at a temporary directory with a "Localtime" file, so
+// that time.LoadLocation accepts that name on every platform. It is not an IANA
+// name, but many systems install a "localtime" file that holds the time zone of
+// the machine.
 //
-// The file is a copy of UTC. Its mixed-case name makes sure the code matches
-// any case, not only lowercase. Other names are not in the directory and still
-// load from the usual sources.
+// The mixed-case name makes sure the code matches any case, not only lowercase.
+// Other names are not in the directory and still load from the usual sources.
 //
-// Do not add a second spelling of the file: names that differ only in case
-// collide on case-insensitive file systems.
+// The file is written here instead of kept in testdata because the time package
+// reads it through syscall, which the go test result cache does not track.
 //
 // This must happen here, before any time zone is loaded: the time package
 // reads ZONEINFO only once per process.
 func TestMain(m *testing.M) {
-	dir, err := filepath.Abs(filepath.Join("testdata", "zoneinfo"))
+	dir, err := os.MkdirTemp("", "zoneinfo")
 	if err != nil {
+		panic(err)
+	}
+
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			panic(err)
+		}
+	}()
+
+	// The smallest valid TZif file (RFC 9636): UTC, with no transitions.
+	data := "TZif" + strings.Repeat("\x00", 32) + // version 1, reserved bytes, four zero counts
+		"\x00\x00\x00\x01" + // number of zone types
+		"\x00\x00\x00\x04" + // length of the names
+		"\x00\x00\x00\x00\x00\x00" + // zone type: offset 0, not DST, name at index 0
+		"UTC\x00"
+
+	if err := os.WriteFile(filepath.Join(dir, "Localtime"), []byte(data), 0o600); err != nil {
 		panic(err)
 	}
 
