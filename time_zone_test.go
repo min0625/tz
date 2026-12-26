@@ -14,16 +14,21 @@ import (
 	"github.com/min0625/tz"
 )
 
-// TestMain points ZONEINFO at a temporary directory with a "Localtime" file, so
-// that time.LoadLocation accepts that name on every platform. It is not an IANA
-// name, but many systems install a "localtime" file that holds the time zone of
-// the machine.
+// TestMain points ZONEINFO at a temporary directory with two files, so that
+// time.LoadLocation accepts their names on every platform. Neither is an IANA
+// name:
 //
-// The mixed-case name makes sure the code matches any case, not only lowercase.
+//   - "Localtime": many systems install a "localtime" file that holds the time
+//     zone of the machine. The mixed-case name makes sure the code matches any
+//     case, not only lowercase.
+//   - "utc": a case-insensitive file system (e.g. the macOS default) finds the
+//     "UTC" file under this name.
+//
 // Other names are not in the directory and still load from the usual sources.
 //
-// The file is written here instead of kept in testdata because the time package
-// reads it through syscall, which the go test result cache does not track.
+// The files are written here instead of kept in testdata because the time
+// package reads them through syscall, which the go test result cache does not
+// track.
 //
 // This must happen here, before any time zone is loaded: the time package
 // reads ZONEINFO only once per process.
@@ -46,8 +51,10 @@ func TestMain(m *testing.M) {
 		"\x00\x00\x00\x00\x00\x00" + // zone type: offset 0, not DST, name at index 0
 		"UTC\x00"
 
-	if err := os.WriteFile(filepath.Join(dir, "Localtime"), []byte(data), 0o600); err != nil {
-		panic(err)
+	for _, name := range []string{"Localtime", "utc"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
+			panic(err)
+		}
 	}
 
 	if err := os.Setenv("ZONEINFO", dir); err != nil {
@@ -335,6 +342,15 @@ func TestTimeZone_LoadString_RejectsLocaltime(t *testing.T) {
 			assertEqual(t, mustLoadTimeZone(t, "Asia/Tokyo"), z)
 		})
 	}
+}
+
+// TestTimeZone_LoadString_LowercaseUTC covers platforms where time.LoadLocation
+// accepts "utc", which TestMain's fixture makes true everywhere. It must keep
+// its spelling and not become the zero value, whose name is "UTC".
+func TestTimeZone_LoadString_LowercaseUTC(t *testing.T) {
+	t.Parallel()
+
+	assertEqual(t, "utc", mustLoadTimeZone(t, "utc").String())
 }
 
 // TestTimeZone_LoadString_InvalidNameError checks the error text for names
