@@ -14,10 +14,11 @@ It has no dependencies beyond the standard library, not even in tests.
 ## Build and Test
 
 ```sh
-make test    # go test -race -failfast ./...
-make lint    # golangci-lint config verify + run; reports only issues new since NEW_FROM_REV (default HEAD)
-make fix     # go mod tidy + lint with auto-fix, same NEW_FROM_REV scope
-make check   # every prek hook over all files (check-tidy + lint + test included)
+make test        # go test -race -failfast ./...
+make test-min-go # make test with the minimum Go version, read from go.mod
+make lint        # golangci-lint config verify + run; reports only issues new since NEW_FROM_REV (default HEAD)
+make fix         # go mod tidy + lint with auto-fix, same NEW_FROM_REV scope
+make check       # every prek hook over all files
 ```
 
 Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.lock](mise.lock). To upgrade a tool, change its version in `mise.toml`, run `mise lock`, and commit both files; CI fails if they disagree. Dependabot does not cover mise, so these upgrades are manual.
@@ -26,7 +27,9 @@ Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.
 
 After changing any `uses:` in [.github/workflows/](.github/workflows/), run `gh actions-lock` (install it once with `gh extension install github/gh-actions-lock`) and commit `.github/workflows/actions.lock`; never edit that file by hand. `verify-lockfile.yml` checks it.
 
-Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull requests for action updates and for hook revisions in [.pre-commit-config.yaml](.pre-commit-config.yaml). Pin each remote hook to a commit SHA with a `# frozen: <tag>` comment, because tags can be moved; `prek update` writes both (`update.freeze` is set).
+Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull requests for action updates.
+
+Install the tools that hooks need with mise, not from a remote hook repository in [.pre-commit-config.yaml](.pre-commit-config.yaml): prek can build such a hook from source, and CI does not cache the result, so every run would build it again.
 
 ## Code Conventions
 
@@ -38,4 +41,4 @@ Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull
 - **Name validation**: the goal is to reject the time zone of the machine, not to check for IANA names. `LoadString` rejects `Local` and `localtime`, ignoring case (`isLocalName`), and path spellings (`path.Clean(s) != s`), because `./localtime` would otherwise get past `isLocalName`. `time.LoadLocation` decides about every other name, including non-IANA files that some systems install, such as `posixrules`, `posix/` and `right/`. Quote the rejected name in the error (`%q`) so that spaces and line breaks in it are visible. Do not embed a list of IANA names: it would go stale and reject new zones.
 - **Interfaces**: any new serialisation format must maintain the UTC-as-zero-value invariant. SQL NULL must be rejected explicitly (return an error). JSON `null` follows the Go standard — ignore it and leave the receiver unchanged (see [`encoding/json.Unmarshal`](https://pkg.go.dev/encoding/json#Unmarshal)).
 - **Linting**: golangci-lint is configured in [.golangci.yaml](.golangci.yaml). Key linters: `errcheck`, `staticcheck`, `gosec`, `errorlint`, `testifylint`, `testpackage`, `wsl_v5`. Do not add `//nolint` directives without a clear justification comment.
-- **Git hooks**: [prek](https://prek.j178.dev/) runs the hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml), including `lint` and `test`, on every commit. `make check` runs them over all files. Install them with `prek install --allow-missing-config` (the devcontainer does this); prefix it with `mise exec --` if mise is not activated in your shell. Commits also need `go` and `golangci-lint` on `PATH`, from mise or your own install. A hook must never call `make check`, because that runs prek again. Do not edit files until a commit finishes: prek takes unstaged edits out of the working tree while the hooks run, and an edit saved in that time can be lost for good. If a commit was killed and unstaged edits are missing, restore them with `git apply ~/.cache/prek/patches/<file>.patch`.
+- **Git hooks**: [prek](https://prek.j178.dev/) runs the hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml), including `lint`, `test` and `test-min-go`, on every commit. `make check` runs them over all files. Install them with `prek install --allow-missing-config` (the devcontainer does this); prefix it with `mise exec --` if mise is not activated in your shell. Commits also need `go`, `golangci-lint` and `gitleaks` on `PATH`, from mise or your own install. Do not edit files until a commit finishes: prek takes unstaged edits out of the working tree while the hooks run, and an edit saved in that time can be lost for good. If a commit was killed and unstaged edits are missing, restore them with `git apply ~/.cache/prek/patches/<file>.patch`.
