@@ -87,7 +87,7 @@ UTC 是零值，所以 JSON 的 `omitzero`，以及 `gopkg.in/yaml.v3` 等 YAML 
 
 - `tz.TimeZone` 欄位不會遺失資料：解碼到新的 struct 時會再得到 UTC。
 - 指向 UTC 的 `*tz.TimeZone` 欄位也會被省略，解碼後會變成 `nil`。如果需要區分 UTC 和 `nil`，JSON 請改用只省略 `nil` 的 `omitempty`，YAML 則不要使用 `omitempty`。
-- 有些資料庫套件也會把零值當成「沒有填」，可能把 UTC 存成 `NULL` 或欄位的預設值。`github.com/uptrace/bun` 在使用某些選項（例如 `nullzero`）時會這樣；`github.com/go-pg/pg` 則是每個欄位都會，除非加上 `use_zero`，例如 `pg:"zone,use_zero"`。使用前請先確認套件的行為。
+- 有些資料庫套件也會把零值當成「沒有填」，可能把 UTC 存成 `NULL` 或欄位的預設值，有些甚至不需要設定任何選項。使用前請先確認 UTC 能正確存入並讀回。
 
 ### 允許 NULL 的欄位
 

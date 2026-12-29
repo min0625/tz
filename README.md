@@ -87,7 +87,7 @@ This is not a full check against the IANA database. When you validate user input
 
 - A `tz.TimeZone` field loses nothing: decoding into a new struct gives UTC again.
 - A `*tz.TimeZone` field that points to UTC is omitted too, so it decodes as `nil`. To tell UTC from `nil`, use `omitempty` in JSON, which omits only `nil`, and do not use `omitempty` in YAML.
-- Some database packages also treat a zero value as "not set", and may store UTC as `NULL` or as the column default. `github.com/uptrace/bun` does this for some options, such as `nullzero`. `github.com/go-pg/pg` does it for every field, unless you add `use_zero`, for example `pg:"zone,use_zero"`. Check how your package behaves before you use it.
+- Some database packages also treat a zero value as "not set", and may store UTC as `NULL` or as the column default. Some do this without any option. Before you use a package, check that it stores UTC and reads it back correctly.
 
 ### Nullable columns
 
