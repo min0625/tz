@@ -1,4 +1,4 @@
-# Project Guidelines
+# Agent Guidelines
 
 ## Overview
 
@@ -25,9 +25,9 @@ Tool versions are pinned in [mise.toml](mise.toml) and their checksums in [mise.
 
 ## CI
 
-After changing any `uses:` in [.github/workflows/](.github/workflows/), run `gh actions-lock` (install it once with `gh extension install github/gh-actions-lock`) and commit `.github/workflows/actions.lock`; never edit that file by hand. `verify-lockfile.yml` checks it.
+After changing any `uses:` in [.github/workflows/](.github/workflows/), run `gh actions-lock` and commit `.github/workflows/actions.lock`; never edit that file by hand. It needs `gh auth login`. The dev container installs it; elsewhere, run `gh extension install github/gh-actions-lock` once. `verify-lockfile.yml` checks it.
 
-Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull requests for action updates.
+Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens monthly pull requests for action updates: one for all minor and patch updates, and one for each major update. Each also updates `actions.lock`.
 
 Install the tools that hooks need with mise, not from a remote hook repository in [.pre-commit-config.yaml](.pre-commit-config.yaml): prek can build such a hook from source, and CI does not cache the result, so every run would build it again.
 

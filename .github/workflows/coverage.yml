@@ -26,10 +26,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.8.0
 
       - name: Cache Go modules and build
         uses: actions/cache@v6.1.0
@@ -44,10 +44,10 @@ jobs:
         run: make cover
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           files: coverage.out
-          # Fork PRs upload tokenlessly, which can be flaky; don't fail their CI.
+          # Ignore upload errors on pull requests: forks upload without a token, which can be flaky.
           fail_ci_if_error: ${{ github.event_name != 'pull_request' }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
